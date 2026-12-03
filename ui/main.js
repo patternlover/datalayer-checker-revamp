@@ -278,6 +278,7 @@ function showView(name) {
     btn.setAttribute("aria-selected", active ? "true" : "false");
   });
   $(".app").classList.toggle("is-settings", name === "settings");
+  $("#settings-toggle").setAttribute("aria-pressed", name === "settings" ? "true" : "false");
   renderAll();
 }
 

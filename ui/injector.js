@@ -76,6 +76,16 @@ async function save(container, host) {
   injectIntoActiveTab();
 }
 
+// Il container salvato è stato ricavato da questo dominio?
+export function belongsHere(host = state.tabHost) {
+  return !!injector.container && hostMatches(host, injector.domains);
+}
+
+// Acceso E sul dominio della tab in test: è l'unico caso in cui l'interruttore si mostra acceso.
+export function activeHere(host = state.tabHost) {
+  return injector.on && belongsHere(host);
+}
+
 export async function setOn(on, options = {}) {
   if (!on) {
     injector.on = false;
@@ -91,8 +101,10 @@ export async function setOn(on, options = {}) {
   } catch (error) {}
   if (!host) return { ok: false, reason: "no-tab" };
 
-  // Se un container è già stato scelto, si usa quello; altrimenti si legge dalla pagina.
-  let chosen = containerIdFrom(injector.container);
+  // Il container già scelto vale solo sul suo dominio: su un altro sito si rilegge dalla pagina.
+  // Prima veniva riusato ovunque, e accendendo l'injector su un sito nuovo partiva il container
+  // del sito precedente.
+  let chosen = belongsHere(host) ? containerIdFrom(injector.container) : "";
   if (!chosen) {
     const found = await containersFor(tabId);
     if (!found.length) return { ok: false, reason: "no-container" };
@@ -127,6 +139,9 @@ async function hostOfActiveTab() {
 // Il frame principale non è sempre frameId 0 (pagine prerenderizzate: vedi background.js).
 export async function injectIntoActiveTab() {
   if (state.tabId == null) return;
+  // Fuori dal dominio del container non si inietta niente (il bridge lo controllava già, così
+  // non si esegue nemmeno lo script).
+  if (!activeHere()) return;
   let frameIds = [0];
   try {
     const frames = await chrome.webNavigation.getAllFrames({ tabId: state.tabId });

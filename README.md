@@ -67,8 +67,13 @@ gli eventi raccolti.
   `dataLayer` del frame principale, dove Tag Assistant li mostra. Il triangolino apre lo scope:
   *solo checkout e ordini* (default) o *tutte le pagine*. Se il container iniettato gira anche nel
   pixel, i suoi tag partono due volte — un `purchase` risulterebbe doppio.
-- **Apertura** — **Popup** (default), **Pannello laterale** (solo Chrome), **Nuova tab**.
-  L'interruttore è in *Impostazioni → Apertura*.
+- **Apertura** — **Popup** (default), **Pannello laterale**, **Nuova finestra**, **Nuova tab**, in
+  *Impostazioni → Apertura*. Il pannello laterale compare solo nei browser che lo aprono davvero
+  (su Arc no).
+- **Segui o blocca** — il pin accanto a *Copia* blocca la selezione sull'evento scelto mentre ne
+  arrivano di nuovi; rilasciato, si torna a seguire l'ultimo. Scegliere un evento vecchio lo accende.
+- **Svuota la coda** — il cestino accanto alla ricerca (due click) cancella gli eventi raccolti;
+  la cattura continua.
 - **DataLayer vecchi e UA** — funziona anche con i push di una volta: `dataLayer.push(arguments)`
   e i dataLayer che iniziano con le sole variabili di pagina, senza `event` (righe «Message»,
   leggibili ma distinte dagli eventi di business).
@@ -77,7 +82,8 @@ gli eventi raccolti.
   Vale per sito, sopravvive a refresh e riavvio, `*` è jolly.
 - **GTM Injector** — domini + container in *Impostazioni* (snippet completo con il loader di `gtm.js`,
   `<script src>`, solo ID `GTM-XXXX` oppure JavaScript), solo frame principale e solo `https`.
-  Il chip nell'header dice se il container è in pagina; un banner ricorda che è attivo
+  Vale solo sul dominio da cui il container è stato ricavato: altrove l'interruttore risulta spento,
+  e chiudere la sessione o testare un altro sito lo spegne. Un banner ricorda che è attivo
   (**Disattiva** spegne, **×** chiude il banner). Se il container c'è già, l'iniezione si salta.
 - **Collega a Tag Assistant** (nella card dell'Injector, acceso di default) — `gtm.js` entra in
   debug solo con uno di quattro segnali: `gtm_debug` in query, referrer di
@@ -100,10 +106,8 @@ gli eventi raccolti.
   (Chrome lo chiede all'installazione); `scripting`, `webNavigation` per la cattura, in sola lettura; `storage`, `clipboardWrite`, `sidePanel` per il resto.
 - **Cosa esce dal browser** — eventi e sessioni restano in locale. Solo impostazioni, domini e
   snippet stanno in `chrome.storage.sync`, cioè nel tuo account Google: niente è condiviso.
-- **Se l'icona non apre più niente** — con *Apertura → Pannello laterale* su un browser che espone
-  l'API ma non mostra il pannello (Arc), l'estensione apre la tab e lo dice in
-  *Impostazioni*. Da `chrome://extensions` → Dettagli → **Opzioni estensione** si rientra comunque
-  nella UI, per rimettere il popup: prima l'unica via era rimuovere e ricaricare l'estensione.
+- **Se l'icona non apre più niente** — da `chrome://extensions` → Dettagli → **Opzioni
+  estensione** si rientra comunque nella UI, per rimettere il popup.
 
 ## Cosa non fa
 

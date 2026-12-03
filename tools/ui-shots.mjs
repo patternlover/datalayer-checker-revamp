@@ -1,5 +1,5 @@
 // Banco visivo: apre l'estensione in un Chrome headless con la pagina demo, mette la tab in test e
-// salva le schermate a due misure (popup 420×600 e tab 1100×800). Serve a un revisore (umano o LLM)
+// salva sette schermate a due misure (popup 420×600 e tab 1100×800). Serve a un revisore (umano o LLM)
 // per giudicare l'interfaccia senza avviare il browser a mano, e a me per confrontare prima/dopo.
 //
 // Uso:   node tools/ui-shots.mjs            → .ui-shots/*.png + tabella delle misure
@@ -28,6 +28,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const SIZES = [
   { name: "popup", width: 420, height: 600 },
   { name: "tab", width: 1100, height: 800 },
+  // Finestra più larga della pagina (--page-max 1200px): qui si vede il contenuto centrato.
+  { name: "wide", width: 1600, height: 900 },
 ];
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
@@ -176,55 +178,119 @@ async function main() {
           const box = (sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; };
           const overflowing = [...document.querySelectorAll("body *")].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "auto" && getComputedStyle(el).overflowX !== "scroll").length;
           const attiva = [...document.querySelectorAll(".view")].find((el) => !el.classList.contains("is-hidden"));
+          const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+          // Misure di carattere visibili davvero: elementi con testo proprio, campi e selettori.
+          const sizes = new Set();
+          for (const el of document.querySelectorAll("body *")) {
+            if (!visible(el)) continue;
+            const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+            if (own || el.tagName === "INPUT" || el.tagName === "SELECT") sizes.add(parseFloat(getComputedStyle(el).fontSize));
+          }
+          const righe = [...document.querySelectorAll(".setting-row")].filter(visible).map((el) => Math.round(el.getBoundingClientRect().height));
           return JSON.stringify({
             viewport: window.innerWidth + "x" + window.innerHeight,
             viewAttiva: attiva ? attiva.id : "(nessuna)",
-            vista: box("#events-view"),
-            lista: box("#events-view .events-sidebar"),
-            dettaglio: box("#events-view .detail"),
-            titoloEvento: box("#detail-name"),
-            righeImpostazioni: document.querySelectorAll(".setting").length,
+            lista: visible(document.querySelector("#events-view")) ? box("#events-view .events-sidebar") : null,
+            dettaglio: visible(document.querySelector("#events-view")) ? box("#events-view .detail") : null,
+            titoloEvento: visible(document.querySelector("#events-view")) ? box("#detail-name") : null,
+            font: [...sizes].sort((a, b) => a - b),
+            righeImpostazioni: righe,
             elementiCheSbordano: overflowing,
           });
         })()`)
       );
 
+    // Passi idempotenti: ognuno porta la UI in uno stato preciso invece di fare click alla cieca.
+    // Prima i click invertivano lo stato e se lo portavano dal giro popup al giro tab, per cui
+    // metà delle schermate mostrava il contrario del proprio nome.
+    const setView = (view) =>
+      ui.evaluate(`(async () => {
+        const want = "${view}";
+        const inSettings = document.querySelector(".app").classList.contains("is-settings");
+        if (want === "settings") {
+          if (!inSettings) document.getElementById("settings-toggle").click();
+        } else {
+          if (inSettings) document.getElementById("settings-toggle").click();
+          const t = document.querySelector('.tab-btn[data-view="' + want + '"]');
+          if (t && !t.classList.contains("active")) t.click();
+        }
+        await new Promise((r) => setTimeout(r, 400));
+        return true;
+      })()`);
+    const setOpen = (selector, open) =>
+      ui.evaluate(`(async () => {
+        for (const b of document.querySelectorAll('${selector}')) {
+          if ((b.getAttribute("aria-expanded") === "true") !== ${open}) b.click();
+        }
+        await new Promise((r) => setTimeout(r, 300));
+        return true;
+      })()`);
+    const selectEvent = (match) =>
+      ui.evaluate(`(async () => {
+        const rows = [...document.querySelectorAll("#events-list .event-row")];
+        const row = rows.find((r) => r.textContent.includes("${match}")) || rows[0];
+        if (row) row.click();
+        await new Promise((r) => setTimeout(r, 300));
+        return !!row;
+      })()`);
+    const DISCLOSURES = "#uimode-row, #injector-row, #mirror-row";
+    const NAVS = "#events-list .nav-divider.is-toggle";
+    const take = async (name) => {
+      await sleep(400);
+      await shot(ui.page, name);
+      rows.push({ schermata: name, ...(await metrics(ui.evaluate)) });
+    };
+    const reset = async () => {
+      await setView("events");
+      await setOpen(NAVS, true);
+      // Pin rilasciato: selezionare un evento vecchio lo accende, e resterebbe acceso nel giro dopo.
+      await ui.evaluate(`(() => { const p = document.getElementById("follow-pin"); if (p && p.getAttribute("aria-pressed") === "true") p.click(); return true; })()`);
+      await setView("settings");
+      await setOpen(DISCLOSURES, false);
+      await setView("events");
+    };
+
+    // Un evento dal nome lungo, per controllare il troncamento nel dettaglio (difetto 3 del brief).
+    await site.evaluate(`(() => { (window.dataLayer = window.dataLayer || []).push({ event: "dl_view_cart_promozione_black_friday", page_type: "cart" }); return true; })()`);
+    await sleep(1200);
+
     for (const size of SIZES) {
       await ui.page.send("Emulation.setDeviceMetricsOverride", { width: size.width, height: size.height, deviceScaleFactor: 2, mobile: false });
       await sleep(700);
+      await reset();
 
-      // 1) Eventi
-      await ui.evaluate(`(() => { const t = document.querySelector('.tab-btn[data-view="events"]'); if (t) t.click(); return true; })()`);
-      await sleep(600);
-      await shot(ui.page, `${size.name}-1-eventi`);
-      rows.push({ schermata: `${size.name}-1-eventi`, ...(await metrics(ui.evaluate)) });
+      // 1) Eventi: navigazione aperta, evento più recente selezionato
+      await selectEvent("");
+      await take(`${size.name}-1-eventi`);
 
-      // 2) Dettaglio del primo evento della lista
-      await ui.evaluate(`(() => { const li = [...document.querySelectorAll("#events-list > *")].find((el) => !el.classList.contains("nav")); if (li) li.click(); return !!li; })()`);
-      await sleep(700);
-      await shot(ui.page, `${size.name}-2-eventi-dettaglio`);
-      rows.push({ schermata: `${size.name}-2-eventi-dettaglio`, ...(await metrics(ui.evaluate)) });
+      // 2) Dettaglio di un evento con più campi
+      await selectEvent("add_to_cart");
+      await take(`${size.name}-2-eventi-dettaglio`);
 
       // 3) Impostazioni chiuse
-      await ui.evaluate(`(async () => { document.getElementById("settings-toggle").click(); await new Promise((r) => setTimeout(r, 500)); return true; })()`);
-      await sleep(600);
-      await shot(ui.page, `${size.name}-3-impostazioni`);
-      rows.push({ schermata: `${size.name}-3-impostazioni`, ...(await metrics(ui.evaluate)) });
+      await setView("settings");
+      await setOpen(DISCLOSURES, false);
+      await take(`${size.name}-3-impostazioni`);
 
-      // 4) Impostazioni con le righe aperte
-      await ui.evaluate(`(async () => { document.getElementById("injector-row").click(); document.getElementById("mirror-row").click(); await new Promise((r) => setTimeout(r, 500)); return true; })()`);
-      await sleep(500);
-      await shot(ui.page, `${size.name}-4-impostazioni-aperte`);
+      // 4) Impostazioni con GTM Injector e Rispecchia aperte (Apertura resta chiusa)
+      await setOpen("#injector-row, #mirror-row", true);
+      await take(`${size.name}-4-impostazioni-aperte`);
+      await setOpen(DISCLOSURES, false);
 
-      // 5) UAT
-      await ui.evaluate(`(async () => { document.querySelector('.tab-btn[data-view="uat"]').click(); await new Promise((r) => setTimeout(r, 600)); return true; })()`);
-      await sleep(600);
-      await shot(ui.page, `${size.name}-5-uat`);
-      rows.push({ schermata: `${size.name}-5-uat`, ...(await metrics(ui.evaluate)) });
+      // 5) UAT vuota
+      await setView("uat");
+      await take(`${size.name}-5-uat`);
 
-      // torna alle impostazioni chiuse per il giro successivo
-      await ui.evaluate(`(() => { const s = document.getElementById("settings-toggle"); if (s) s.click(); return true; })()`);
-      await sleep(400);
+      // 6) Nome evento lungo nel dettaglio
+      await setView("events");
+      await selectEvent("black_friday");
+      await take(`${size.name}-6-nome-lungo`);
+
+      // 7) Navigazione chiusa: lo stato che faceva sembrare la lista rotta
+      await setOpen(NAVS, false);
+      await take(`${size.name}-7-navigazione-chiusa`);
+
+      await reset();
     }
 
     console.log("Schermate in " + OUT);
@@ -232,7 +298,7 @@ async function main() {
     console.log("\nMisure (il revisore non le vede nell'immagine):");
     for (const r of rows) {
       console.log(
-        `  ${r.schermata.padEnd(26)} ${String(r.viewport).padEnd(9)} ${String(r.viewAttiva).padEnd(12)} lista ${JSON.stringify(r.lista)} dettaglio ${JSON.stringify(r.dettaglio)} titolo ${JSON.stringify(r.titoloEvento)} sbordanature ${r.elementiCheSbordano}`
+        `  ${r.schermata.padEnd(30)} ${String(r.viewAttiva).padEnd(13)} lista ${JSON.stringify(r.lista)} dettaglio ${JSON.stringify(r.dettaglio)} titolo ${JSON.stringify(r.titoloEvento)} font ${JSON.stringify(r.font)} righe ${JSON.stringify(r.righeImpostazioni)} sbordanature ${r.elementiCheSbordano}`
       );
     }
   } finally {

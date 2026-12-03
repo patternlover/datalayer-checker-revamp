@@ -8,10 +8,17 @@ Le voci qui sotto stanno su una riga per frase: è il testo che finisce nelle re
 
 - **Scheda Hit rimossa**: decodifica dei vendor, `lib/providers/`, la tabella delle hit nella sessione e i listener `webRequest` non ci sono più (`webRequest` sparisce anche dal manifest). Resta tutto il resto della cattura: il collector che gira nel contesto della pagina è stato rinominato `scripts/collector.js` (era `vendor.js`, nome che veniva dalle hit).
 - Se in pagina non c'è nessun container, la riga dell'Injector mostra un **campo manuale** (`GTM-XXXX`): si può iniettare anche un container che il sito non carica.
-- Pannello laterale: il segno "questo browser non lo apre" ora vale **per la sessione** (si azzera a ogni avvio, così un browser aggiornato lo riaccende) e la sezione *Apertura* lo dice, invece di aprire una tab in silenzio.
+- Apertura: **popup**, **pannello laterale**, **nuova finestra**, **nuova tab**. Il pannello laterale si propone solo dove si apre davvero: su Arc (riconosciuto dalle sue variabili CSS, o dal primo tentativo fallito) la scelta non compare. La nuova finestra è stretta come il popup ma resta aperta.
+- Nel popup il **dettaglio ha un'altezza fissa** mentre arrivano gli eventi, e la **lista resta agganciata in cima** finché non la si scorre.
+- L'avviso "Nessun evento in Top su questa pagina" compare solo dopo **5 secondi** senza eventi, non appena parte la navigazione.
+- **Sfondo bianco uniforme** in Eventi, UAT e Impostazioni; l'elenco UAT è una lista a righe come Eventi.
+- **Pin sull'evento selezionato**: premuto, la selezione resta ferma mentre arrivano nuovi eventi; rilasciato, si torna a seguire il flusso. Scegliere un evento vecchio lo accende da solo.
+- **Svuota la coda eventi** (cestino accanto alla ricerca, due click): la sessione resta attiva.
+- L'Injector vale **solo sul dominio da cui il container è stato ricavato**: su un altro sito l'interruttore risulta spento e accenderlo rilegge il container dalla pagina; chiudere la sessione o testare un altro sito lo spegne.
+- Header con **un solo puntino** (lo stato della cattura): via il secondo puntino dell'injector e l'alone pulsante.
+- **Interfaccia rifinita**: tre misure di carattere, quattro spaziature, Impostazioni con una sola grammatica e il valore visibile a riga chiusa, contrasto AA sul testo piccolo, contenuto centrato nelle tab larghe. Dettagli in `docs/ui-review-1.11.0.md`.
 - **Impostazioni a elenco, senza card**: tre righe (Apertura, GTM Injector, Rispecchia pixel sul Top), ognuna con il suo interruttore e un triangolino per le opzioni avanzate. Via le descrizioni lunghe, il blocco dei container, la diagnostica e il "torna al popup".
 - L'Injector **prende il container dalla pagina** all'accensione (o fa scegliere, se ce n'è più di uno) e il dominio dalla tab: non ci sono più i campi Domini e Snippet.
-- Apertura: **popup**, **pannello laterale**, **nuova tab**. La finestra separata non c'è più.
 - **Standard ponte pixel → Top** (`docs/pixel-to-top-bridge.md` + `docs/snippets/`): contratto `hello`/`ready`/`push` su `postMessage`, snippet da incollare nel Custom Pixel e ricevitore da mettere nel Top (tag HTML su *Initialization*, o l'estensione). Verificato da `node test/bridge-standard.mjs`: payload identico, `gtm.*` scartati, push in stile `gtag` conservati come `arguments`.
 - **Rispecchia pixel sul Top** (*Impostazioni*, spento di default): gli eventi che il Custom Pixel spinge nel sandbox arrivano identici nel `dataLayer` del frame principale, dove GTM Preview li mostra. È l'unico modo per vedere `checkout_started`, `add_payment_info` e `checkout_completed`: il container del tema non li riceve e Tag Assistant non si aggancia al sandbox.
 - Lo scope di default è **solo checkout e ordini** (`/checkouts/`, `/orders/`), letto dal path del frame sandbox e non dal Top: con il checkout a pagina unica la rotta del Top non cambia fra i passi. *Tutte le pagine* è l'altra scelta.

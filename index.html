@@ -13,7 +13,6 @@
         <div id="target-bar" class="target">
           <span class="target-dot" aria-hidden="true"></span>
           <button id="target-host" class="target-host" type="button">Nessun sito in test</button>
-          <span id="injector-chip" class="status-dot is-hidden" role="status" aria-label="Stato del container iniettato"></span>
           <button id="target-unpin" class="target-unpin is-hidden" type="button" title="Chiudi la sessione: smetti di testare e azzera gli eventi raccolti" aria-label="Chiudi la sessione">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -46,8 +45,13 @@
       <main id="events-view" class="view split-view">
         <aside class="events-sidebar">
           <div class="search-wrap">
-            <input id="events-search" class="search-input" type="search" placeholder="Cerca nome, valore o path" autocomplete="off" spellcheck="false" aria-label="Cerca per nome, valore o path" />
-            <button id="search-clear" class="search-clear is-hidden" type="button" title="Pulisci ricerca" aria-label="Pulisci ricerca">✕</button>
+            <div class="search-field">
+              <input id="events-search" class="search-input" type="search" placeholder="Cerca nome, valore o path" autocomplete="off" spellcheck="false" aria-label="Cerca per nome, valore o path" />
+              <button id="search-clear" class="search-clear is-hidden" type="button" title="Pulisci ricerca" aria-label="Pulisci ricerca">✕</button>
+            </div>
+            <button id="events-clear" class="tool-btn" type="button" title="Svuota la coda eventi" aria-label="Svuota la coda eventi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+            </button>
           </div>
           <div id="events-list" class="events-list"></div>
         </aside>
@@ -61,6 +65,9 @@
               <span id="detail-time" class="detail-time"></span>
             </div>
             <span id="detail-index" class="detail-index is-hidden">–</span>
+            <button id="follow-pin" class="tool-btn is-hidden" type="button" aria-pressed="false" title="Blocca su questo evento" aria-label="Blocca su questo evento">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></svg>
+            </button>
             <button id="copy-push" class="btn btn-quiet is-hidden" type="button" title="Copia nel formato per Google Sheets">Copia</button>
           </div>
           <div id="containers-strip" class="containers-strip is-hidden"></div>
@@ -86,6 +93,7 @@
             <div class="progress" aria-hidden="true"><span id="collect-bar"></span></div>
           </div>
           <div id="collect-list" class="collect-list"></div>
+          <p class="uat-empty">Incolla la colonna del piano di tracciamento: ogni evento risulta raccolto appena passa nel dataLayer.</p>
         </div>
         <footer class="view-foot">
           <button id="collect-clear" class="btn btn-quiet danger" type="button">Azzera</button>
@@ -99,23 +107,25 @@
             <button class="setting-row" type="button" id="uimode-row" aria-expanded="false" aria-controls="uimode-body">
               <span class="setting-title">Apertura</span>
               <span class="setting-value" id="uimode-value">Popup</span>
+              <span class="setting-slot" aria-hidden="true"></span>
               <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
             <div class="setting-body" id="uimode-body" hidden>
               <div class="radio-list">
                 <label class="radio"><input type="radio" name="uimode" value="popup" /><span>Popup</span></label>
                 <label class="radio" id="uimode-sidepanel"><input type="radio" name="uimode" value="sidepanel" /><span>Pannello laterale</span></label>
+                <label class="radio"><input type="radio" name="uimode" value="window" /><span>Nuova finestra</span></label>
                 <label class="radio"><input type="radio" name="uimode" value="tab" /><span>Nuova tab</span></label>
               </div>
-              <p id="uimode-note" class="setting-note is-hidden"></p>
             </div>
           </section>
 
           <section class="setting">
             <div class="setting-row static">
               <span class="setting-title">GTM Injector</span>
+              <span class="setting-value" id="injector-value"></span>
               <label class="switch" title="Carica il container nella pagina">
-                <input type="checkbox" id="injector-toggle" />
+                <input type="checkbox" id="injector-toggle" aria-label="GTM Injector" />
                 <span class="slider"></span>
               </label>
               <button class="disclosure" type="button" id="injector-row" aria-expanded="false" aria-controls="injector-body" aria-label="Impostazioni avanzate del container">
@@ -131,7 +141,7 @@
               <div class="setting-line">
                 <span>Collega a Tag Assistant</span>
                 <label class="switch" title="Il container iniettato si dichiara in debug">
-                  <input type="checkbox" id="injector-ta" />
+                  <input type="checkbox" id="injector-ta" aria-label="Collega a Tag Assistant" />
                   <span class="slider"></span>
                 </label>
               </div>
@@ -141,8 +151,9 @@
           <section class="setting">
             <div class="setting-row static">
               <span class="setting-title">Rispecchia pixel sul Top</span>
+              <span class="setting-value" id="mirror-value"></span>
               <label class="switch" title="Gli eventi del pixel arrivano nel dataLayer della pagina">
-                <input type="checkbox" id="mirror-toggle" />
+                <input type="checkbox" id="mirror-toggle" aria-label="Rispecchia pixel sul Top" />
                 <span class="slider"></span>
               </label>
               <button class="disclosure" type="button" id="mirror-row" aria-expanded="false" aria-controls="mirror-body" aria-label="Impostazioni del ponte">
@@ -159,10 +170,11 @@
               </div>
             </div>
           </section>
+
+          <p class="settings-meta">
+            <span id="app-version" class="app-version" title="Versione caricata in questo browser"></span>
+          </p>
         </div>
-        <footer class="view-foot">
-          <span id="app-version" class="app-version" title="Versione caricata in questo browser"></span>
-        </footer>
       </main>
 
       <div id="toast" class="toast">Salvato</div>

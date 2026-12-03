@@ -13,7 +13,8 @@
     --line: #dce4e2;
     --line-2: #eaf0ee;
     --ink: #0e2c2b;
-    --muted: #5f7674;
+    /* Un filo più scuro di #5f7674: a 11px sul fondo carta e sulla riga attiva serviva 4.5:1. */
+    --muted: #566d6b;
     --faint: #8fa3a1;
     --tint: #e4efed;
     --ok: #19774f;
@@ -26,6 +27,23 @@
 
     --r-sm: 6px;
     --r: 9px;
+
+    /* Scala unica: tre misure di carattere, quattro passi di spazio, un'altezza per i controlli. */
+    --fs-s: 11px;
+    --fs-m: 13px;
+    --fs-l: 15px;
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --ctl-h: 28px;
+
+    /* Larghezza massima della pagina in una tab larga: oltre, il contenuto si centra e l'header
+       allinea host e ingranaggio ai bordi del contenuto. --gutter è il margine laterale che ne
+       risulta (16px fino a 1232px di finestra, poi cresce). Nel popup vale sempre 16px. */
+    --page-max: 1200px;
+    --gutter: max(var(--sp-4), calc((100vw - var(--page-max)) / 2 + var(--sp-4)));
+    --gutter-tight: max(var(--sp-2), calc((100vw - var(--page-max)) / 2 + var(--sp-2)));
 }
 
 * {
@@ -43,10 +61,12 @@ body {
 
 body {
     font-family: var(--sans);
-    font-size: 13px;
+    font-size: var(--fs-m);
     line-height: 1.45;
     color: var(--ink);
-    background: var(--paper);
+    /* Fondo bianco ovunque, come Eventi: prima UAT e Impostazioni stavano sul grigio carta e
+       ogni scheda sembrava un'app diversa. Il grigio resta solo per campi, hover e righe attive. */
+    background: var(--surface);
     -webkit-font-smoothing: antialiased;
 }
 
@@ -87,9 +107,9 @@ button:disabled {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--sp-2);
     min-height: 46px;
-    padding: 0 8px 0 14px;
+    padding: 0 var(--gutter-tight) 0 var(--gutter);
     background: var(--teal);
     color: #fff;
 }
@@ -103,7 +123,7 @@ button:disabled {
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: var(--sp-2);
 }
 
 .target-dot {
@@ -114,32 +134,23 @@ button:disabled {
     background: rgba(255, 255, 255, 0.28);
 }
 
+/* Un solo puntino nell'header: lo stato della cattura. Fisso, senza l'alone pulsante, che faceva
+   sembrare due puntini diversi a seconda dell'istante. Lo stato dell'injector sta nella sua riga
+   delle Impostazioni (interruttore + container), non più in un secondo puntino accanto all'host. */
 .target.is-live .target-dot {
     background: var(--signal);
-    box-shadow: 0 0 0 0 rgba(205, 255, 0, 0.6);
-    animation: live 2.4s ease-out infinite;
 }
 
 .target.is-waiting .target-dot {
     background: #f0b44c;
 }
 
-@keyframes live {
-    0% {
-        box-shadow: 0 0 0 0 rgba(205, 255, 0, 0.55);
-    }
-    70%,
-    100% {
-        box-shadow: 0 0 0 7px rgba(205, 255, 0, 0);
-    }
-}
-
 .target-host {
     min-width: 0;
     border: 0;
     background: none;
-    padding: 4px 0;
-    font-size: 14px;
+    padding: var(--sp-1) 0;
+    font-size: var(--fs-l);
     font-weight: 650;
     letter-spacing: -0.1px;
     color: #fff;
@@ -196,7 +207,7 @@ button:disabled {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-1);
 }
 
 .icon-btn {
@@ -220,7 +231,8 @@ button:disabled {
     color: #fff;
 }
 
-.app.is-settings #settings-toggle {
+.app.is-settings #settings-toggle,
+#settings-toggle[aria-pressed="true"] {
     background: rgba(255, 255, 255, 0.16);
     color: #fff;
 }
@@ -246,9 +258,9 @@ button:disabled {
 }
 
 .chip {
-    padding: 3px 8px;
+    padding: var(--sp-1) var(--sp-2);
     border-radius: 999px;
-    font-size: 11px;
+    font-size: var(--fs-s);
     font-weight: 650;
     white-space: nowrap;
 }
@@ -266,13 +278,13 @@ button:disabled {
 /* ---------- Proposta "Testa / Passa a" (continua l'header) ---------- */
 .pin-strip {
     flex: 0 0 auto;
-    padding: 0 14px 10px;
+    padding: 0 var(--gutter) var(--sp-3);
     background: var(--teal);
 }
 
 .pin-btn {
     width: 100%;
-    padding: 8px 12px;
+    padding: var(--sp-2) var(--sp-3);
     border: 0;
     border-radius: var(--r);
     background: var(--signal);
@@ -306,8 +318,8 @@ button:disabled {
     display: flex;
     align-items: stretch;
     justify-content: space-between;
-    gap: 10px;
-    padding: 0 10px 0 6px;
+    gap: var(--sp-2);
+    padding: 0 var(--gutter) 0 var(--gutter-tight);
     background: var(--surface);
     border-bottom: 1px solid var(--line);
 }
@@ -320,8 +332,8 @@ button:disabled {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 11px 10px;
+    gap: var(--sp-1);
+    padding: var(--sp-3) var(--sp-2);
     border: 0;
     background: none;
     color: var(--muted);
@@ -339,8 +351,8 @@ button:disabled {
 .tab-btn.active::after {
     content: "";
     position: absolute;
-    left: 10px;
-    right: 10px;
+    left: var(--sp-2);
+    right: var(--sp-2);
     bottom: -1px;
     height: 2px;
     border-radius: 2px 2px 0 0;
@@ -360,13 +372,13 @@ button:disabled {
 .seg-btn {
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 9px;
+    gap: var(--sp-1);
+    padding: var(--sp-1) var(--sp-2);
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--r-sm);
     background: none;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-s);
     font-weight: 600;
 }
 
@@ -381,9 +393,9 @@ button:disabled {
 
 .seg-count {
     font-family: var(--mono);
-    font-size: 10.5px;
+    font-size: var(--fs-s);
     font-weight: 500;
-    opacity: 0.75;
+    opacity: 0.85;
 }
 
 /* ---------- Viste ---------- */
@@ -395,8 +407,8 @@ button:disabled {
 }
 
 .view-title {
-    margin: 2px 2px 12px;
-    font-size: 15px;
+    margin: 0 0 var(--sp-3);
+    font-size: var(--fs-l);
     font-weight: 700;
 }
 
@@ -405,8 +417,8 @@ button:disabled {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--gutter);
     background: var(--surface);
     border-top: 1px solid var(--line);
 }
@@ -415,7 +427,7 @@ button:disabled {
 .app-version {
     margin-right: auto;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-s);
     letter-spacing: 0.02em;
     white-space: nowrap;
 }
@@ -428,8 +440,19 @@ button:disabled {
     flex: 0 0 auto;
     position: relative;
     z-index: 2;
-    background: transparent;
+    background: var(--surface);
     transition: background-color 0.12s ease;
+}
+
+/* Maniglia visibile: senza, il separatore si scopriva solo passandoci sopra per caso. */
+#events-split::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 2px;
+    background: var(--line);
+    transform: translate(-50%, -50%);
 }
 
 #events-split:hover,
@@ -437,6 +460,12 @@ button:disabled {
 #events-split.is-dragging {
     background: var(--teal-3);
     outline: none;
+}
+
+#events-split:hover::after,
+#events-split:focus-visible::after,
+#events-split.is-dragging::after {
+    background: rgba(255, 255, 255, 0.7);
 }
 
 /* Durante il trascinamento non si seleziona testo per sbaglio. */
@@ -447,16 +476,26 @@ body.is-splitting {
 @media (max-width: 620px) {
     #events-split {
         width: 100%;
-        height: 7px;
+        height: var(--sp-2);
         cursor: row-resize;
+    }
+
+    #events-split::after {
+        width: 24px;
+        height: 3px;
     }
 }
 
 @media (min-width: 621px) {
     #events-split {
-        width: 7px;
+        width: var(--sp-2);
         align-self: stretch;
         cursor: col-resize;
+    }
+
+    #events-split::after {
+        width: 3px;
+        height: 24px;
     }
 }
 
@@ -465,9 +504,11 @@ body.is-splitting {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 7px 14px;
+    min-height: var(--ctl-h);
+    padding: 0 var(--sp-3);
     border: 0;
     border-radius: var(--r);
+    font-size: var(--fs-m);
     font-weight: 650;
     white-space: nowrap;
 }
@@ -482,7 +523,6 @@ body.is-splitting {
 }
 
 .btn-quiet {
-    padding: 5px 10px;
     background: var(--surface);
     color: var(--ink);
     box-shadow: inset 0 0 0 1px var(--line);
@@ -497,27 +537,33 @@ body.is-splitting {
     color: var(--danger);
 }
 
-.btn:disabled {
-    opacity: 0.4;
+/* Disabilitato: colori espliciti invece dell'opacità 0.4, che portava testo e fondo sotto AA
+   (Azzera rosa chiaro su bianco, Copia UAT bianco su teal slavato). */
+.btn:disabled,
+.btn.danger:disabled {
+    background: var(--line-2);
+    color: var(--muted);
+    box-shadow: none;
 }
 
 .field-label {
     display: block;
-    margin: 0 0 6px;
-    font-size: 12px;
+    margin: 0 0 var(--sp-2);
+    font-size: var(--fs-s);
     font-weight: 650;
     color: var(--muted);
 }
 
 .field-hint {
-    margin: 6px 0 0;
-    font-size: 12px;
+    margin: var(--sp-2) 0 0;
+    font-size: var(--fs-s);
     color: var(--muted);
 }
 
 .text-input {
     width: 100%;
-    padding: 8px 10px;
+    height: var(--ctl-h);
+    padding: 0 var(--sp-2);
     border: 1px solid var(--line);
     border-radius: var(--r);
     background: var(--surface);
@@ -539,20 +585,29 @@ body.is-splitting {
 }
 
 .code-input {
+    height: auto;
+    padding: var(--sp-2);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-m);
     resize: vertical;
     min-height: 96px;
 }
 
 /* ---------- Eventi ---------- */
+/* In una tab larga lista e dettaglio stanno in una pagina centrata, non schiacciati a sinistra
+   con 1000px di dettaglio vuoto. */
 #events-view {
     flex-direction: row;
+    width: 100%;
+    max-width: var(--page-max);
+    margin-inline: auto;
+    background: var(--surface);
 }
 
+/* 300 invece di 250: a 13px mono un nome come add_shipping_info non ci stava accanto all'orario. */
 .events-sidebar {
-    flex: 0 0 250px;
-    width: 250px;
+    flex: 0 0 300px;
+    width: 300px;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -561,19 +616,68 @@ body.is-splitting {
 }
 
 .search-wrap {
-    position: relative;
-    padding: 8px;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+    padding: var(--sp-2);
     border-bottom: 1px solid var(--line-2);
+}
+
+.search-field {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Pulsanti-icona quadrati della vista eventi (Svuota coda, Blocca su questo evento). */
+.tool-btn {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: var(--ctl-h);
+    height: var(--ctl-h);
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: none;
+    color: var(--muted);
+}
+
+.tool-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.tool-btn:hover {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+/* Pin premuto = la selezione è bloccata: i nuovi eventi non la spostano. */
+.tool-btn[aria-pressed="true"] {
+    background: var(--tint);
+    color: var(--teal);
+}
+
+.tool-btn[aria-pressed="true"] svg {
+    fill: currentColor;
+}
+
+/* Primo click su Svuota: si accende e aspetta il secondo, come la ✕ dell'header. */
+.tool-btn.is-armed {
+    background: var(--danger);
+    color: #fff;
 }
 
 .search-input {
     width: 100%;
-    padding: 6px 28px 6px 10px;
+    height: var(--ctl-h);
+    padding: 0 28px 0 var(--sp-2);
     border: 1px solid transparent;
     border-radius: var(--r-sm);
     background: var(--paper);
     outline: none;
-    font-size: 12.5px;
+    font-size: var(--fs-m);
 }
 
 .search-input::-webkit-search-cancel-button {
@@ -592,12 +696,12 @@ body.is-splitting {
 .search-clear {
     position: absolute;
     top: 50%;
-    right: 14px;
+    right: var(--sp-2);
     transform: translateY(-50%);
     border: 0;
     background: none;
-    color: var(--faint);
-    font-size: 12px;
+    color: var(--muted);
+    font-size: var(--fs-s);
 }
 
 .events-list {
@@ -607,31 +711,31 @@ body.is-splitting {
     /* Lo scroll anchoring lo gestisce il codice (riga "ancora"): quello del browser lo duplicherebbe. */
     overflow-anchor: none;
     overscroll-behavior: contain;
-    padding: 0 0 8px;
+    padding: 0 0 var(--sp-2);
 }
 
 /* La prima intestazione di navigazione non deve staccare dalla ricerca: il bordo del campo basta. */
 .events-list > .nav-divider:first-child,
 .events-list > .page-gap:first-child .nav-divider {
     margin-top: 0;
-    padding-top: 3px;
 }
 
 .event-row {
     position: relative;
     display: grid;
-    grid-template-columns: 30px 1fr auto;
+    grid-template-columns: 24px 1fr auto;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--sp-2);
     width: 100%;
-    padding: 5px 10px 5px 8px;
+    padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-2);
     border: 0;
     background: none;
     text-align: left;
 }
 
+/* Un solo colore di hover in tutta l'app (prima surface-2, quasi invisibile su bianco). */
 .event-row:hover {
-    background: var(--surface-2);
+    background: var(--paper);
 }
 
 .event-row.active {
@@ -649,17 +753,18 @@ body.is-splitting {
     background: var(--teal);
 }
 
+/* Numero, orario e nomi di sistema passano da --faint (2.6:1) a --muted: a 11px serve AA. */
 .event-num {
     font-family: var(--mono);
-    font-size: 11px;
-    color: var(--faint);
+    font-size: var(--fs-s);
+    color: var(--muted);
     text-align: right;
 }
 
 .event-name {
     min-width: 0;
     font-family: var(--mono);
-    font-size: 12.5px;
+    font-size: var(--fs-m);
     font-weight: 600;
     color: var(--ink);
     white-space: nowrap;
@@ -669,22 +774,22 @@ body.is-splitting {
 
 .event-time {
     font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--faint);
+    font-size: var(--fs-s);
+    color: var(--muted);
 }
 
 .event-row.is-system .event-name {
     font-family: var(--sans);
-    font-size: 12px;
-    font-weight: 450;
-    color: var(--faint);
+    font-size: var(--fs-m);
+    font-weight: 400;
+    color: var(--muted);
 }
 
 /* Push senza event (dataLayer vecchio: variabili di pagina, messaggi): si leggono, ma non sono
    eventi di business. Monospaziato e in tono medio, non grigio come il rumore di gtm.* */
 .event-row.is-data .event-name {
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-m);
     font-weight: 500;
     color: var(--muted);
 }
@@ -699,12 +804,13 @@ body.is-splitting {
     z-index: 1;
     display: flex;
     align-items: baseline;
-    gap: 6px;
-    margin-top: 6px;
-    padding: 5px 10px;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+    /* 8px sopra e sotto: l'intestazione arriva a ~32px, bersaglio di clic sopra i 24px. */
+    padding: var(--sp-2) var(--sp-4);
     background: var(--surface);
     border-bottom: 1px solid var(--line-2);
-    font-size: 11px;
+    font-size: var(--fs-s);
     color: var(--muted);
     white-space: nowrap;
 }
@@ -716,8 +822,26 @@ body.is-splitting {
 }
 
 .nav-divider.is-toggle:hover {
-    background: var(--surface-2);
+    background: var(--paper);
     color: var(--ink);
+}
+
+.nav-divider.is-toggle:focus-visible {
+    outline-offset: -2px;
+}
+
+/* Quanti eventi ha il gruppo: da chiuso è l'unica traccia che ci sono. */
+.nav-divider-count {
+    flex: 0 0 auto;
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+
+.nav-divider.is-collapsed .nav-divider-count {
+    color: var(--ink);
+    font-weight: 600;
 }
 
 /* Triangolo disegnato in CSS: aperto punta in basso, chiuso a destra. Niente glifi, che a
@@ -727,10 +851,10 @@ body.is-splitting {
     align-self: center;
     width: 0;
     height: 0;
-    border-left: 4px solid currentColor;
-    border-top: 3.5px solid transparent;
-    border-bottom: 3.5px solid transparent;
-    opacity: 0.6;
+    border-left: 5px solid currentColor;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    opacity: 0.7;
     transition: transform 0.12s ease;
 }
 
@@ -751,31 +875,27 @@ body.is-splitting {
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--faint);
+    font-size: var(--fs-s);
+    color: var(--muted);
 }
 
 .page-gap-note {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-    margin: 6px 10px 4px;
-    padding: 9px 11px;
+    gap: var(--sp-2);
+    margin: var(--sp-2) var(--sp-2) var(--sp-1);
+    padding: var(--sp-2) var(--sp-3);
     border-radius: var(--r-sm);
     background: #fff7e8;
     color: #6b4200;
-    font-size: 12px;
+    font-size: var(--fs-m);
     line-height: 1.4;
 }
 
-.page-gap-note .btn {
-    font-size: 12px;
-}
-
 .list-empty {
-    padding: 18px 12px;
-    color: var(--faint);
+    padding: var(--sp-4);
+    color: var(--muted);
     text-align: center;
 }
 
@@ -792,34 +912,41 @@ body.is-splitting {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 14px;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-4);
     border-bottom: 1px solid var(--line-2);
 }
 
+/* Nome sopra, orario sotto: il nome ha tutta la larghezza e l'orario non lo tronca più. */
 .detail-title-wrap {
     flex: 1 1 auto;
     min-width: 0;
     display: flex;
-    align-items: baseline;
-    gap: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
 }
 
 .detail-name {
+    max-width: 100%;
     min-width: 0;
     font-family: var(--mono);
-    font-size: 14px;
+    font-size: var(--fs-l);
     font-weight: 700;
+    line-height: 1.35;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .detail-time {
-    flex: 0 0 auto;
     font-family: var(--mono);
-    font-size: 11px;
-    color: var(--faint);
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+
+.detail-time:empty {
+    display: none;
 }
 
 #copy-push {
@@ -831,11 +958,11 @@ body.is-splitting {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    padding: 8px 14px;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-4);
     background: #fff7e8;
     border-bottom: 1px solid #f3dfb8;
-    font-size: 12px;
+    font-size: var(--fs-s);
 }
 
 .containers-label {
@@ -844,12 +971,12 @@ body.is-splitting {
 }
 
 .container-badge {
-    padding: 1px 7px;
+    padding: 0 var(--sp-2);
     border-radius: 999px;
     background: var(--surface);
     box-shadow: inset 0 0 0 1px #f3dfb8;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-s);
 }
 
 .container-badge.warn {
@@ -869,9 +996,9 @@ body.is-splitting {
 
 /* ---------- Push selezionato: albero di righe, ognuna con due zone di copia ---------- */
 .json {
-    padding: 6px 0 20px;
+    padding: var(--sp-2) 0 var(--sp-4);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: var(--fs-m);
     line-height: 1.6;
     color: var(--ink);
     /* Il testo del push si legge e si seleziona: serve anche copiarlo a mano. */
@@ -885,13 +1012,13 @@ body.is-splitting {
 .json-row {
     display: block;
     width: 100%;
-    padding: 1px 12px 1px 10px;
+    padding: 0 var(--sp-4);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
 .json-row:hover {
-    background: var(--surface-2);
+    background: var(--paper);
 }
 
 /* Nome e valore sono due zone di copia distinte: il sottolineato dice quale stai per copiare. */
@@ -957,19 +1084,19 @@ body.is-splitting {
     align-items: center;
     justify-content: center;
     min-height: 100%;
-    padding: 28px 24px;
+    padding: var(--sp-4);
     text-align: center;
 }
 
 .empty-state h3 {
-    margin: 0 0 6px;
-    font-size: 14px;
+    margin: 0 0 var(--sp-2);
+    font-size: var(--fs-l);
     font-weight: 700;
 }
 
 .empty-body p {
     max-width: 300px;
-    margin: 0 auto 4px;
+    margin: 0 auto var(--sp-1);
     color: var(--muted);
 }
 
@@ -985,16 +1112,30 @@ body.is-splitting {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 14px;
+    padding: var(--sp-4) var(--gutter);
 }
 
+/* In una tab larga il campo arrivava a 1780px: oltre i 720 non aiuta a leggere. */
 .uat-add {
-    margin-bottom: 14px;
+    max-width: 720px;
+    margin-bottom: var(--sp-4);
 }
 
 .collect-input-row {
     display: flex;
-    gap: 6px;
+    gap: var(--sp-2);
+}
+
+/* Stato vuoto della scheda: compare solo finché l'elenco non ha righe. */
+.uat-empty {
+    display: none;
+    max-width: 720px;
+    margin: 0;
+    color: var(--muted);
+}
+
+.collect-list:empty + .uat-empty {
+    display: block;
 }
 
 .collect-input-row .text-input {
@@ -1005,14 +1146,14 @@ body.is-splitting {
 .uat-progress {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 0 2px 8px;
+    gap: var(--sp-2);
+    margin: 0 0 var(--sp-2);
 }
 
 .collect-summary {
     flex: 0 0 auto;
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-s);
     font-weight: 650;
     color: var(--muted);
 }
@@ -1034,11 +1175,11 @@ body.is-splitting {
     transition: width 0.3s ease;
 }
 
+/* Elenco UAT come la lista Eventi: righe separate da un filo, niente card. */
 .collect-list {
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    border-top: 1px solid var(--line-2);
+    border-bottom: 1px solid var(--line-2);
     background: var(--surface);
-    overflow: hidden;
 }
 
 .collect-list:empty {
@@ -1052,8 +1193,8 @@ body.is-splitting {
 .collect-head {
     display: flex;
     align-items: center;
-    gap: 9px;
-    padding: 7px 12px 7px 10px;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
 }
 
 .collect-row.ok .collect-head {
@@ -1061,7 +1202,7 @@ body.is-splitting {
 }
 
 .collect-row.ok .collect-head:hover {
-    background: var(--surface-2);
+    background: var(--paper);
 }
 
 .collect-head input[type="checkbox"] {
@@ -1075,7 +1216,7 @@ body.is-splitting {
     flex: 1 1 auto;
     min-width: 0;
     font-family: var(--mono);
-    font-size: 12.5px;
+    font-size: var(--fs-m);
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -1093,15 +1234,15 @@ body.is-splitting {
 
 .uat-meta {
     flex: 0 0 auto;
-    font-size: 11px;
-    color: var(--faint);
+    font-size: var(--fs-s);
+    color: var(--muted);
 }
 
 .collect-status {
     flex: 0 0 auto;
     min-width: 62px;
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: var(--fs-s);
     color: var(--wait);
     text-align: right;
 }
@@ -1117,58 +1258,55 @@ body.is-splitting {
 
 .collect-body {
     position: relative;
-    padding: 0 10px 10px;
+    padding: 0 var(--sp-3) var(--sp-3);
 }
 
 .collect-body .btn {
     position: absolute;
-    top: 6px;
-    right: 18px;
+    top: var(--sp-2);
+    right: var(--sp-4);
     z-index: 1;
 }
 
 .collect-json {
     max-height: 300px;
     overflow: auto;
-    padding: 10px 12px;
+    padding: var(--sp-2) var(--sp-3);
     border-radius: var(--r-sm);
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
-    font-size: 11.5px;
+    font-size: var(--fs-s);
 }
 
 /* ---------- Impostazioni ---------- */
+/* Stessa superficie bianca di Eventi: prima le Impostazioni stavano sul grigio carta senza motivo. */
 .settings-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 16px 14px;
-}
-
-.setting {
-    margin-bottom: 12px;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--r);
+    padding: 0;
     background: var(--surface);
 }
 
-
-
-
+/* In una tab larga titolo e controllo finivano a 1700px di distanza: colonna da 640px, centrata. */
+.settings-scroll > * {
+    max-width: 640px;
+    margin-inline: auto;
+}
 
 .radio-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
 }
 
 .radio {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 0;
-    font-size: 12px;
+    gap: var(--sp-2);
+    min-height: var(--ctl-h);
+    padding: 0;
+    font-size: var(--fs-m);
     color: var(--ink);
     cursor: pointer;
 }
@@ -1179,29 +1317,52 @@ body.is-splitting {
 }
 
 .radio input {
-    margin: 2px 0 0;
+    margin: 0;
     accent-color: var(--teal);
 }
 
-
-
-
-
-.mini-input {
-    width: 132px;
-    padding: 5px 8px;
+/* Campo e selettore delle righe aperte: stessa altezza, bordo, fondo e allineamento a sinistra. */
+.mini-input,
+.mini-select {
+    height: var(--ctl-h);
+    padding: 0 var(--sp-2);
     border: 1px solid var(--line);
     border-radius: var(--r-sm);
-    background: var(--surface-2);
+    background-color: var(--surface);
     color: var(--ink);
-    font-family: var(--mono);
-    font-size: 12px;
-    text-align: right;
+    font: inherit;
+    font-size: var(--fs-m);
+    text-align: left;
 }
 
-.mini-input:focus {
+.mini-input {
+    width: 160px;
+    font-family: var(--mono);
+}
+
+.mini-input::placeholder {
+    color: var(--faint);
+}
+
+.mini-input:focus,
+.mini-select:focus {
     border-color: var(--teal-3);
+    box-shadow: 0 0 0 3px rgba(19, 112, 109, 0.14);
     outline: none;
+}
+
+/* La freccia nativa del select era nera e grassa: la si sostituisce con lo stesso chevron delle
+   righe, disegnato in un data URI (nessun file, nessuna dipendenza). */
+.mini-select {
+    max-width: 60%;
+    padding-right: 28px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566d6b' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right var(--sp-2) center;
+    background-size: 14px 14px;
+    text-overflow: ellipsis;
+    cursor: pointer;
 }
 
 .switch {
@@ -1261,11 +1422,11 @@ body.is-splitting {
     bottom: 64px;
     z-index: 20;
     max-width: calc(100% - 32px);
-    padding: 7px 12px;
+    padding: var(--sp-2) var(--sp-3);
     border-radius: var(--r);
     background: var(--ink);
     color: #fff;
-    font-size: 12px;
+    font-size: var(--fs-m);
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -1304,6 +1465,10 @@ html.is-popup .app {
         flex-direction: column;
     }
 
+    /* Proporzione fissa lista/dettaglio: il dettaglio non deve cambiare altezza mentre arrivano
+       gli eventi (richiesta esplicita dopo la prova: con l'altezza "sul contenuto" il dettaglio
+       si accorciava a ogni push). Il trascinamento del separatore resta e vince (flex-basis
+       inline scritto da split.js). */
     .events-sidebar {
         flex: 0 0 42%;
         width: auto;
@@ -1326,13 +1491,15 @@ html.is-popup .app {
 
 
 
-/* ---------- Impostazioni: elenco a righe ---------- */
-.settings-scroll {
-    padding: 0;
-}
-
+/* ---------- Impostazioni: elenco a righe ----------
+   Una grammatica per tutte e tre le righe:
+     [titolo] ……… [riepilogo 11px] [controllo primario 36px] [chevron 24px]
+   Apertura non ha interruttore: al suo posto c'è .setting-slot, vuoto, così riepiloghi e
+   chevron stanno in colonna. Tutta la riga apre il corpo (anche quelle con l'interruttore:
+   il pulsante .disclosure si allarga a coprirla, l'interruttore resta sopra). */
 .setting {
-    margin: 0;
+    /* Solo verticale: l'orizzontale è margin-inline: auto, che centra la colonna nella tab larga. */
+    margin-block: 0;
     padding: 0;
     border: 0;
     border-bottom: 1px solid var(--line-2);
@@ -1341,11 +1508,13 @@ html.is-popup .app {
 }
 
 .setting-row {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--sp-2);
     width: 100%;
-    padding: 12px 14px;
+    min-height: 48px;
+    padding: var(--sp-3) var(--sp-4);
     background: none;
     border: 0;
     font: inherit;
@@ -1354,45 +1523,85 @@ html.is-popup .app {
     cursor: pointer;
 }
 
-.setting-row.static {
-    cursor: default;
+.setting-row:hover {
+    background: var(--paper);
+}
+
+.setting-row:focus-visible,
+.setting-row:has(.disclosure:focus-visible) {
+    outline: 2px solid var(--teal-3);
+    outline-offset: -2px;
 }
 
 .setting-title {
-    flex: 1;
-    font-size: 13px;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--fs-m);
     font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
+/* Il valore corrente, leggibile anche a riga chiusa. */
 .setting-value {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 40%;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-s);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
+.setting-value:empty {
+    display: none;
+}
+
+/* Posto dell'interruttore nella riga che non ne ha uno: tiene in colonna riepiloghi e chevron. */
+.setting-slot {
+    flex: 0 0 36px;
+}
+
+.setting-row .switch {
+    z-index: 1;
+}
+
+/* Chevron sempre in una scatola da 24px, sia dentro .disclosure sia diretto nella riga Apertura:
+   prima i due casi differivano di 3px e il triangolino di Apertura stava fuori colonna. */
 .chevron {
+    flex: 0 0 auto;
     width: 16px;
     height: 16px;
-    color: var(--faint);
+    color: var(--muted);
     transition: transform 0.18s ease;
+}
+
+.setting-row > .chevron {
+    margin: 0 var(--sp-1);
 }
 
 .disclosure {
     display: flex;
-    padding: 3px;
+    flex: 0 0 auto;
+    padding: var(--sp-1);
     background: none;
     border: 0;
     border-radius: var(--r-sm);
-    color: var(--faint);
+    color: var(--muted);
     cursor: pointer;
 }
 
-.disclosure:hover {
-    background: var(--line-2);
+/* Il pulsante copre tutta la riga: un click ovunque apre, tranne sull'interruttore (z-index 1). */
+.disclosure::before {
+    content: "";
+    position: absolute;
+    inset: 0;
 }
 
 .disclosure:focus-visible {
-    outline: 2px solid var(--teal-3);
-    outline-offset: 1px;
+    outline: none;
 }
 
 .disclosure[aria-expanded="true"] .chevron,
@@ -1400,35 +1609,38 @@ html.is-popup .app {
     transform: rotate(180deg);
 }
 
+/* Corpo rientrato di 16px rispetto al titolo: si legge come figlio della riga, non come riga. */
 .setting-body {
-    padding: 0 14px 12px;
+    padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) * 2);
 }
 
 .setting-line {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 6px 0;
-    font-size: 12px;
+    gap: var(--sp-3);
+    min-height: 36px;
+    padding: var(--sp-1) 0;
+    font-size: var(--fs-m);
     color: var(--muted);
 }
 
 .setting-note {
-    margin: 0 0 2px;
-    font-size: 11.5px;
+    margin: var(--sp-1) 0 0;
+    font-size: var(--fs-s);
     color: var(--muted);
 }
 
-.mini-select {
-    max-width: 58%;
-    padding: 5px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    background: var(--surface-2);
-    color: var(--ink);
-    font: inherit;
-    font-size: 12px;
+/* Figlio di un interruttore spento: Tag Assistant acceso ma injector spento sembrava attivo.
+   Solo il colore della levetta cambia; il controllo resta usabile e la logica è la stessa. */
+.setting:has(#injector-toggle:not(:checked)) #injector-ta:checked + .slider {
+    background: var(--faint);
+}
+
+/* Versione del build: ultima riga dell'elenco, al posto della barra in fondo alla vista. */
+.settings-meta {
+    margin-block: 0;
+    padding: var(--sp-3) var(--sp-4);
 }
 
 

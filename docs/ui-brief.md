@@ -36,15 +36,19 @@ segnalato e non fatto.
 ```
 #target-bar #target-host #target-unpin #target-pin #target-pin-strip #injector-chip
 #settings-toggle #settings-view #app-version #env-select
-#events-view #events-search #search-clear #events-list #events-split #copy-push
+#events-view #events-search #search-clear #events-clear #events-list #events-split #copy-push #follow-pin
 #detail-body #detail-name #detail-time #detail-index #detail-json #empty-state #containers-strip
 #uat-view #collect-input #collect-add #collect-parsed #collect-summary #collect-bar
 #collect-list #collect-clear #collect-copy
-#uimode-row #uimode-body #uimode-value #uimode-note #uimode-sidepanel
-#injector-row #injector-body #injector-toggle #injector-ta #injector-container #injector-manual
-#mirror-row #mirror-body #mirror-toggle #mirror-scope
+#uimode-row #uimode-body #uimode-value #uimode-sidepanel
+#injector-row #injector-body #injector-toggle #injector-ta #injector-container #injector-manual #injector-value
+#mirror-row #mirror-body #mirror-toggle #mirror-scope #mirror-value
 #toast
 ```
+
+Aggiornato dopo la rifinitura (vedi `docs/ui-review-1.11.0.md`): `#injector-chip` e `#uimode-note`
+non esistono più (secondo puntino rimosso, pannello laterale nascosto invece che spiegato); nuovi
+`#events-clear`, `#follow-pin`, `#injector-value`, `#mirror-value`.
 
 Classi il cui comportamento è legato al JS/CSS: `.setting`, `.setting-row`, `.setting-body`,
 `.setting-line`, `.disclosure`, `.chevron`, `.mini-select`, `.mini-input`, `.status-dot` (+
@@ -53,11 +57,11 @@ Classi il cui comportamento è legato al JS/CSS: `.setting`, `.setting-row`, `.s
 
 ## Com'è oggi (e funziona)
 
-- **Header**: puntino di stato (verde = container iniettato, ambra = fuori dominio o in attesa, testo
-  solo nel tooltip), nome del sito in test, ingranaggio per le impostazioni.
+- **Header**: un puntino (stato della cattura: lime = attiva, ambra = tab chiusa), nome del sito in
+  test, ✕ per chiudere la sessione, ingranaggio per le impostazioni.
 - **Schede**: `Eventi` e `UAT`. La scheda `Hit` è stata rimossa in 1.11.0.
 - **Impostazioni**: un elenco a righe separate da un filo, niente card. Tre righe:
-  `Apertura` (Popup · Pannello laterale · Nuova tab), `GTM Injector` (interruttore + triangolino →
+  `Apertura` (Popup · Pannello laterale dove supportato · Nuova finestra · Nuova tab), `GTM Injector` (interruttore + triangolino →
   container e *Collega a Tag Assistant*), `Rispecchia pixel sul Top` (interruttore + triangolino →
   scope degli eventi).
 - **Eventi**: lista a sinistra con separatori di navigazione, dettaglio a destra, split trascinabile;

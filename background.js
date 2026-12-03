@@ -16,28 +16,30 @@ const capturePorts = new Map();
 const uiPorts = new Set();
 
 // ---------- Apertura UI ----------
-// Default: popup agganciato all'icona, come le altre estensioni (si apre al click e si chiude
-// cliccando altrove). In alternativa finestra separata persistente (funziona ovunque, anche su
-// Arc che non supporta il side panel) o pannello laterale (solo Chrome).
-const UI_MODE_KEY = "dlcUiMode"; // "popup" | "window" | "sidepanel"
+// Quattro modi: popup agganciato all'icona (default), pannello laterale (solo dove il browser lo
+// apre davvero: su Arc l'API risponde ma il pannello non compare, e la UI nasconde la scelta),
+// finestra separata e nuova tab.
+const UI_MODE_KEY = "dlcUiMode"; // "popup" | "sidepanel" | "window" | "tab"
 const SIDEPANEL_BROKEN_KEY = "dlcSidePanelBroken"; // true = qui il pannello laterale non si apre
 const UI_POPUP_URL = "index.html?popup=1";
+const UI_WINDOW = { width: 440, height: 680 };
 
 async function uiMode() {
   const stored = await chrome.storage.local.get(UI_MODE_KEY);
   const mode = stored[UI_MODE_KEY];
   if (mode === "sidepanel" && chrome.sidePanel) return "sidepanel";
-  if (mode === "tab" || mode === "window") return "tab";
+  if (mode === "window") return "window";
+  if (mode === "tab") return "tab";
   return "popup";
 }
 
-// Popup e finestra si escludono a vicenda: con un popup dichiarato Chrome non emette
-// action.onClicked, quindi per le altre modalità il popup va tolto (stringa vuota).
+// Con un popup dichiarato Chrome non emette action.onClicked, quindi per le altre modalità il
+// popup va tolto (stringa vuota).
 //
 // Il click resta SEMPRE nostro: `openPanelOnActionClick` lo prende il browser, e i browser che
 // espongono l'API senza mostrare il pannello (Arc) non lo restituiscono a nessuno: l'icona diventa
-// muta e l'unico modo per uscirne era rimuovere e ricaricare l'estensione. Con il click in mano
-// nostra il pannello si apre da `openFromAction()`, che può sempre ripiegare sulla finestra.
+// muta. Con il click in mano nostra il pannello si apre da `openFromAction()`, che può sempre
+// ripiegare sulla tab.
 async function syncUiMode() {
   const mode = await uiMode();
   try {
@@ -65,26 +67,38 @@ async function findUiTab() {
   return null;
 }
 
-// Apertura in una tab: se la UI è già aperta la si porta davanti, altrimenti se ne crea una.
-// Niente finestre separate: sono un'altra cosa da gestire, e il pannello laterale copre il caso
-// "accanto alla pagina".
-async function openUiTab() {
+// Se la UI è già aperta (in una tab o in una finestra) la si porta davanti.
+async function focusExistingUi() {
   const existing = await findUiTab();
-  if (existing) {
-    try {
-      await chrome.tabs.update(existing.tabId, { active: true });
-      if (existing.windowId != null) await chrome.windows.update(existing.windowId, { focused: true });
-      return;
-    } catch (error) {}
+  if (!existing) return false;
+  try {
+    await chrome.tabs.update(existing.tabId, { active: true });
+    if (existing.windowId != null) await chrome.windows.update(existing.windowId, { focused: true });
+    return true;
+  } catch (error) {
+    return false;
   }
+}
+
+async function openUiTab() {
+  if (await focusExistingUi()) return;
   await chrome.tabs.create({ url: UI_URL, active: true }).catch(() => {});
 }
 
+// Finestra separata, stretta come il popup ma persistente (non si chiude cliccando altrove).
+// Su Arc diventa una scheda: va bene lo stesso, findUiTab la ritrova dal documento.
+async function openUiWindow() {
+  if (await focusExistingUi()) return;
+  try {
+    await chrome.windows.create({ url: UI_URL, type: "popup", width: UI_WINDOW.width, height: UI_WINDOW.height, focused: true });
+  } catch (error) {
+    await openUiTab();
+  }
+}
+
 // Il pannello laterale si apre e poi si VERIFICA: l'API c'è anche dove il pannello non esiste
-// (Arc non lo implementa, ma `chrome.sidePanel` risponde). Se dopo l'apertura nessun documento del
-// pannello è vivo, il browser viene segnato come rotto, si apre la finestra e i click successivi
-// vanno dritti lì senza aspettare. Il segno dura fino al riavvio, così un aggiornamento del browser
-// che ripara il pannello lo riaccende da solo.
+// (Arc). Se dopo l'apertura nessun documento del pannello è vivo, il browser viene segnato come
+// rotto (per la sessione), si apre la tab, e la UI smette di proporre il pannello.
 async function sidePanelBroken() {
   const stored = await chrome.storage.local.get(SIDEPANEL_BROKEN_KEY);
   return stored[SIDEPANEL_BROKEN_KEY] === true;
@@ -117,8 +131,7 @@ async function trySidePanel(tab) {
   if (await sidePanelBroken()) return false;
   const windowId = tab && tab.windowId != null ? tab.windowId : null;
 
-  // Già aperto: il click lo chiude, se il browser sa chiuderlo (Chrome 141+). Prima il toggle lo
-  // faceva `openPanelOnActionClick`, che però non restituiva mai il click all'estensione.
+  // Già aperto: il click lo chiude, se il browser sa chiuderlo (Chrome 141+).
   if (await sidePanelDocument(windowId)) {
     if (typeof chrome.sidePanel.close === "function") {
       try {
@@ -145,10 +158,11 @@ async function trySidePanel(tab) {
 async function openFromAction(tab) {
   const mode = await uiMode();
   if (mode === "sidepanel" && (await trySidePanel(tab))) return;
+  if (mode === "window") return openUiWindow();
   await openUiTab();
 }
 
-// Arriva solo quando il popup è tolto, cioè nelle modalità finestra e pannello laterale.
+// Arriva solo quando il popup è tolto, cioè nelle modalità pannello, finestra e tab.
 chrome.action.onClicked.addListener((tab) => {
   openFromAction(tab);
 });
@@ -196,11 +210,24 @@ chrome.runtime.onInstalled.addListener(() => {
   syncUiMode();
 });
 chrome.runtime.onStartup.addListener(() => {
-  // Era un segno permanente in storage.local: un browser aggiornato che ripara il pannello restava
-  // segnato per sempre. Vale per la sessione, si riprova a ogni avvio.
+  // Il segno "pannello laterale rotto" vale per la sessione: un browser aggiornato che lo ripara
+  // lo riaccende al riavvio successivo.
   chrome.storage.local.remove(SIDEPANEL_BROKEN_KEY).catch(() => {});
   syncInjectorScripts();
 });
+
+// L'injector vale solo per il dominio da cui il container è stato ricavato. Quando si chiude la
+// sessione o si passa a testare un altro sito, si spegne: tornando sul sito di prima non deve
+// ritrovarsi acceso da solo. (Navigare dentro la tab in test non lo spegne: gli script sono
+// registrati solo sul suo dominio, quindi altrove non iniettano comunque, e un giro su un
+// gateway di pagamento non deve far perdere l'injector al ritorno sulla thank-you page.)
+async function scopeInjectorTo(host) {
+  const { gtmcodepush, gtmDomains } = await chrome.storage.sync.get(["gtmcodepush", "gtmDomains"]);
+  if (gtmcodepush !== true) return;
+  const domains = Array.isArray(gtmDomains) ? gtmDomains : [];
+  const inDomain = !!host && domains.some((d) => host === d || host.endsWith("." + d));
+  if (!inDomain) await chrome.storage.sync.set({ gtmcodepush: false });
+}
 
 // Aggiorna il banner solo nelle tab dei domini dell'injector (attuali o appena rimossi).
 async function injectBannerAllTabs(extraDomains) {
@@ -773,6 +800,7 @@ async function pinTarget(tabId) {
   }
   const target = { tabId: tabId, host: host, title: tab.title || host, pinnedAt: Date.now(), orphanTabId: null };
   await setTarget(target);
+  await scopeInjectorTo(host);
   await startSession(tabId);
   return { ok: true, target: target };
 }
@@ -786,6 +814,7 @@ async function unpinTarget() {
     await clearSession(target.tabId);
   }
   await setTarget(null);
+  await scopeInjectorTo(null);
 }
 
 // ---------- UI port (popup/window -> background) ----------

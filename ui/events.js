@@ -57,6 +57,8 @@ export function init(context) {
     detailBody: $("#detail-body"),
     emptyState: $("#empty-state"),
     copyBtn: $("#copy-push"),
+    followPin: $("#follow-pin"),
+    clearBtn: $("#events-clear"),
     containers: $("#containers-strip"),
     view: $("#events-view"),
     sidebar: $("#events-view .events-sidebar"),
@@ -102,6 +104,30 @@ function bind() {
     if (row && e.detail === 0) selectEvent(Number(row.dataset.index));
   });
 
+  // Pin: premuto, la selezione resta sull'evento scelto anche quando ne arrivano di nuovi;
+  // rilasciato, si torna a seguire il flusso (l'evento più recente).
+  els.followPin.addEventListener("click", () => {
+    const view = vs();
+    view.follow = !view.follow;
+    persistViewState();
+    render();
+    ctx.toast(view.follow ? "Segui i nuovi eventi" : "Bloccato su questo evento");
+  });
+
+  // Svuota la coda: due click, con 3 secondi per il secondo (come la ✕ dell'header). La sessione
+  // resta attiva: gli eventi successivi continuano ad arrivare.
+  els.clearBtn.addEventListener("click", () => {
+    if (clearTimer) {
+      disarmClear();
+      ctx.clearDebug();
+      ctx.toast("Coda eventi svuotata");
+      return;
+    }
+    els.clearBtn.classList.add("is-armed");
+    clearTimer = setTimeout(disarmClear, 3000);
+    ctx.toast("Premi di nuovo per svuotare la coda eventi");
+  });
+
   els.copyBtn.addEventListener("click", async () => {
     const entry = selectedEntry();
     if (!entry) return;
@@ -118,6 +144,13 @@ function bind() {
     if (e.key !== "Enter" && e.key !== " ") return;
     if (copyFromTree(e.target)) e.preventDefault();
   });
+}
+
+let clearTimer = null;
+function disarmClear() {
+  if (clearTimer) clearTimeout(clearTimer);
+  clearTimer = null;
+  els.clearBtn.classList.remove("is-armed");
 }
 
 function copyFromTree(target) {
@@ -144,8 +177,11 @@ export function selectEvent(index, opts) {
   const view = vs();
   const events = frameEvents();
   view.selected = target;
-  // Selezionare l'evento più recente riattiva l'auto-follow dei nuovi eventi.
-  view.follow = events.length > 0 && events[events.length - 1].i === target;
+  // Scegliere un evento che non è il più recente blocca la selezione (il pin si accende da solo);
+  // per tornare a seguire il flusso si rilascia il pin. Prima bastava cliccare l'ultimo evento,
+  // ma era un comportamento invisibile.
+  const isNewest = events.length > 0 && events[events.length - 1].i === target;
+  if (!isNewest) view.follow = false;
   persistViewState();
   render();
 }
@@ -195,12 +231,12 @@ export function render() {
   const events = frameEvents();
   const view = vs();
 
-  // Selezione ripresa da un'apertura precedente: vale solo se si è ancora sulla stessa pagina.
-  // Dopo una navigazione si torna a seguire l'evento più recente.
+  // Selezione ripresa da un'apertura precedente: se l'evento bloccato non esiste più (coda
+  // svuotata, eventi tagliati) si torna a seguire il flusso. Un pin attivo invece resta tale anche
+  // dopo una navigazione: è una scelta esplicita e visibile.
   if (view.restored && events.length) {
     view.restored = false;
-    const prev = events.find((entry) => entry.i === view.selected);
-    if (!prev || prev.navId !== events[events.length - 1].navId) view.follow = true;
+    if (!events.some((entry) => entry.i === view.selected)) view.follow = true;
   }
 
   if (view.follow && events.length) {
@@ -240,9 +276,15 @@ function renderContainers(session) {
 
 // Riga "ancora": la prima visibile in alto. Dopo la ricostruzione della lista viene rimessa
 // esattamente dov'era, così gli eventi che arrivano in cima non spostano ciò che si sta leggendo.
+// Vicino alla cima (meno di una riga) conta come "in cima": la lista resta agganciata in alto e
+// gli eventi nuovi si vedono comparire. Prima bastavano pochi pixel di scroll (per esempio quelli
+// lasciati da scrollIntoView sotto l'intestazione sticky) per sganciarla senza che l'utente
+// avesse scorso davvero.
+const TOP_STICK_PX = 24;
+
 function captureAnchor() {
   const list = els.list;
-  if (list.scrollTop <= 0) return null;
+  if (list.scrollTop <= TOP_STICK_PX) return null;
   const top = list.getBoundingClientRect().top;
   for (const row of list.querySelectorAll(".event-row")) {
     const rect = row.getBoundingClientRect();
@@ -306,19 +348,26 @@ function renderList(session, events) {
 
   if (gap) els.list.appendChild(pageGapNotice(gap));
 
+  // Quanti eventi (fra quelli mostrati) ha ogni navigazione: va sull'intestazione del gruppo.
+  const perNav = {};
+  filtered.forEach((e) => (perNav[e.navId] = (perNav[e.navId] || 0) + 1));
+
   let currentNavId = null;
   for (let idx = filtered.length - 1; idx >= 0; idx--) {
     const entry = filtered[idx];
     if (entry.navId !== currentNavId) {
       currentNavId = entry.navId;
-      els.list.appendChild(navDivider(session, entry.navId));
+      els.list.appendChild(navDivider(session, entry.navId, perNav[entry.navId]));
     }
     // Gruppo chiuso: l'intestazione resta (è il modo per riaprirlo), le righe no.
     if (isCollapsed(entry.navId)) continue;
     els.list.appendChild(eventRow(entry));
   }
 
-  restoreAnchor(anchor);
+  // Nessuna ancora = l'utente era in cima: ci si torna esattamente, anche se la ricostruzione ha
+  // lasciato qualche pixel.
+  if (anchor) restoreAnchor(anchor);
+  else if (!frameChanged) els.list.scrollTop = 0;
   revealActive();
 }
 
@@ -331,6 +380,9 @@ function revealActive() {
   if (activeRow) activeRow.scrollIntoView({ block: "nearest" });
 }
 
+const GAP_DELAY_MS = 5000;
+let gapTimer = null;
+
 // Pagina corrente senza eventi nell'ambiente selezionato (es. checkout Shopify: il Top non ha
 // dataLayer, tutto passa dal Custom Pixel). Senza avviso la lista mostrerebbe in cima gli eventi
 // della pagina precedente e sembrerebbe che non sia successo nulla.
@@ -342,6 +394,14 @@ function currentPageGap(session, events) {
   // Dalla navigazione corrente in poi (incluse le eventuali navigazioni SPA successive).
   const fromNav = marker.navId;
   if (events.some((e) => e.navId >= fromNav)) return null;
+  // Subito dopo una navigazione è normale non avere ancora eventi: l'avviso compare solo se la
+  // pagina resta muta per GAP_DELAY_MS. Un timer ridisegna quando il tempo è passato.
+  const waited = Date.now() - (marker.ts || 0);
+  if (waited < GAP_DELAY_MS) {
+    clearTimeout(gapTimer);
+    gapTimer = setTimeout(render, GAP_DELAY_MS - waited + 50);
+    return null;
+  }
   const other = state.frame === "pixel" ? "top" : "pixel";
   const otherCount = frameEvents(other).filter((e) => e.navId >= fromNav).length;
   return { marker, other, otherCount };
@@ -407,7 +467,7 @@ function toggleCollapsed(navId) {
   render();
 }
 
-function navDivider(session, navId) {
+function navDivider(session, navId, count) {
   const marker = session && session.nav ? session.nav.find((m) => m.navId === navId) : null;
   const label = marker && marker.type === "spa" ? "Navigazione SPA" : "Navigazione";
   const collapsed = isCollapsed(navId);
@@ -424,6 +484,7 @@ function navDivider(session, navId) {
     wrap.title += "\n" + marker.url;
     wrap.appendChild(el("span", "nav-divider-url", pathnameOf(marker.url)));
   }
+  if (count) wrap.appendChild(el("span", "nav-divider-count", count === 1 ? "1 evento" : count + " eventi"));
   wrap.addEventListener("click", () => toggleCollapsed(navId));
   wrap.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -452,6 +513,7 @@ function renderDetail(session) {
     delete els.detailJson.dataset.entry;
     els.detailJson.classList.add("is-hidden");
     els.copyBtn.classList.add("is-hidden");
+    els.followPin.classList.add("is-hidden");
     renderEmpty(session);
     return;
   }
@@ -469,6 +531,12 @@ function renderDetail(session) {
   }
   els.detailJson.classList.remove("is-hidden");
   els.copyBtn.classList.remove("is-hidden");
+  const locked = !view.follow;
+  els.followPin.classList.remove("is-hidden");
+  els.followPin.setAttribute("aria-pressed", locked ? "true" : "false");
+  const label = locked ? "Bloccato su questo evento: premi per seguire i nuovi" : "Blocca su questo evento";
+  els.followPin.title = label;
+  els.followPin.setAttribute("aria-label", label);
 }
 
 function renderEmpty(session) {

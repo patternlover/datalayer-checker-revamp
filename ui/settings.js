@@ -2,7 +2,7 @@
 // triangolino che apre le due o tre cose avanzate. Il container non si scrive: si legge dalla pagina.
 import { $ } from "./util.js";
 import { state } from "./store.js";
-import { injector, setOn, chooseContainer, containersFor, injectIntoActiveTab } from "./injector.js";
+import { injector, setOn, chooseContainer, containersFor, injectIntoActiveTab, activeHere, belongsHere } from "./injector.js";
 
 let ctx;
 let els;
@@ -15,8 +15,24 @@ const MIRROR_SCOPES = ["solo-checkout", "sempre"];
 
 const mirror = { on: false, scope: "solo-checkout" };
 
-const UI_MODES = ["popup", "sidepanel", "tab"];
-const UI_MODE_LABELS = { popup: "Popup", sidepanel: "Pannello laterale", tab: "Nuova tab" };
+const UI_MODES = ["popup", "sidepanel", "window", "tab"];
+const UI_MODE_LABELS = { popup: "Popup", sidepanel: "Pannello laterale", window: "Nuova finestra", tab: "Nuova tab" };
+
+// Il pannello laterale si propone solo dove si apre davvero. Arc espone chrome.sidePanel ma non
+// mostra il pannello: lo si riconosce dalle variabili CSS --arc-palette-* che inietta nelle
+// pagine, oppure dal segno che il background lascia quando l'apertura fallisce.
+function isArc() {
+  try {
+    const css = getComputedStyle(document.documentElement);
+    return !!(css.getPropertyValue("--arc-palette-title") || css.getPropertyValue("--arc-palette-background")).trim();
+  } catch (error) {
+    return false;
+  }
+}
+
+function sidePanelUsable(broken) {
+  return !!(chrome.sidePanel && typeof chrome.sidePanel.open === "function") && !broken && !isArc();
+}
 
 export function init(context) {
   ctx = context;
@@ -24,7 +40,6 @@ export function init(context) {
     uimodeRow: $("#uimode-row"),
     uimodeBody: $("#uimode-body"),
     uimodeValue: $("#uimode-value"),
-    uimodeNote: $("#uimode-note"),
     injectorRow: $("#injector-row"),
     injectorBody: $("#injector-body"),
     injectorToggle: $("#injector-toggle"),
@@ -35,6 +50,8 @@ export function init(context) {
     mirrorBody: $("#mirror-body"),
     mirrorToggle: $("#mirror-toggle"),
     mirrorScope: $("#mirror-scope"),
+    injectorValue: $("#injector-value"),
+    mirrorValue: $("#mirror-value"),
   };
   bindDisclosure(els.uimodeRow, els.uimodeBody);
   bindDisclosure(els.injectorRow, els.injectorBody);
@@ -65,25 +82,18 @@ function bindDisclosure(row, body) {
 // ---------- Apertura ----------
 async function bindUiMode() {
   const radios = document.querySelectorAll('input[name="uimode"]');
-  if (!chrome.sidePanel) $("#uimode-sidepanel").classList.add("is-hidden");
   const stored = await chrome.storage.local.get(["dlcUiMode", "dlcSidePanelBroken"]);
-  // "window" era la vecchia modalità finestra: ora la più vicina è la tab.
-  const raw = stored.dlcUiMode === "window" ? "tab" : stored.dlcUiMode;
-  const mode = UI_MODES.includes(raw) ? raw : "popup";
+  const panelOk = sidePanelUsable(stored.dlcSidePanelBroken === true);
+  const panelRadio = $("#uimode-sidepanel");
+  if (panelRadio) panelRadio.classList.toggle("is-hidden", !panelOk);
+  // Pannello scelto ma qui non funziona: l'icona apre la tab (vedi background), e così lo si mostra.
+  let mode = UI_MODES.includes(stored.dlcUiMode) ? stored.dlcUiMode : "popup";
+  if (mode === "sidepanel" && !panelOk) mode = "tab";
   const apply = (next) => {
     radios.forEach((radio) => (radio.checked = radio.value === next));
     els.uimodeValue.textContent = UI_MODE_LABELS[next];
   };
   apply(mode);
-  // Se questo browser non apre il pannello, lo si dice invece di lasciare l'icona muta o far
-  // credere che la scelta sia attiva.
-  if (els.uimodeNote) {
-    const broken = stored.dlcSidePanelBroken === true;
-    els.uimodeNote.textContent = broken
-      ? "Questo browser non apre il pannello laterale: l'icona apre una tab."
-      : "";
-    els.uimodeNote.classList.toggle("is-hidden", !broken);
-  }
   radios.forEach((radio) => {
     radio.addEventListener("change", async () => {
       if (!radio.checked) return;
@@ -127,7 +137,7 @@ function bindInjector() {
 
   els.container.addEventListener("change", async () => {
     await chooseContainer(els.container.value);
-    els.injectorToggle.checked = injector.on;
+    els.injectorToggle.checked = activeHere();
     fill();
     ctx.toast("Inietto " + els.container.value);
   });
@@ -172,7 +182,7 @@ function openBody(row, body, open) {
 
 // Le opzioni del selettore: prima quella in uso, poi quelle trovate in pagina.
 function renderContainers() {
-  const current = injector.container;
+  const current = belongsHere() ? injector.container : "";
   const ids = [];
   if (current) ids.push(current);
   detected.forEach((c) => {
@@ -204,6 +214,14 @@ async function loadMirror() {
   mirror.scope = MIRROR_SCOPES.includes(stored[MIRROR_SCOPE_KEY]) ? stored[MIRROR_SCOPE_KEY] : "solo-checkout";
   els.mirrorToggle.checked = mirror.on;
   els.mirrorScope.value = mirror.scope;
+  summarize();
+}
+
+// Riepilogo a riga chiusa (solo testo, nessuna logica): il container scelto e lo scope del ponte.
+const MIRROR_SCOPE_LABELS = { "solo-checkout": "Solo checkout", sempre: "Tutte le pagine" };
+function summarize() {
+  if (els.injectorValue) els.injectorValue.textContent = activeHere() ? injector.container : "";
+  if (els.mirrorValue) els.mirrorValue.textContent = MIRROR_SCOPE_LABELS[mirror.scope] || "";
 }
 
 function bindMirror() {
@@ -216,24 +234,26 @@ function bindMirror() {
   els.mirrorScope.addEventListener("change", async () => {
     mirror.scope = MIRROR_SCOPES.includes(els.mirrorScope.value) ? els.mirrorScope.value : "solo-checkout";
     await chrome.storage.sync.set({ [MIRROR_SCOPE_KEY]: mirror.scope });
+    summarize();
     ctx.toast(mirror.scope === "sempre" ? "Rispecchio su tutte le pagine" : "Rispecchio solo checkout e ordini");
   });
 }
 
 // ---------- Rinfresco ----------
 export async function fill() {
-  els.injectorToggle.checked = injector.on;
+  els.injectorToggle.checked = activeHere();
   const ta = await chrome.storage.sync.get([TA_KEY]);
   // Attivo di base: la chiave manca finché non lo si spegne.
   els.injectorTa.checked = ta[TA_KEY] !== false;
   renderContainers();
+  summarize();
 }
 
 // All'apertura della vista si rilegge cosa c'è in pagina: il selettore deve mostrare la verità.
 export async function refresh() {
   if (!els) return;
   await fill();
-  if (!els.injectorBody.hidden || !injector.container) {
+  if (!els.injectorBody.hidden || !belongsHere()) {
     detected = await containersFor(state.tabId).catch(() => []);
     renderContainers();
   }
@@ -241,6 +261,7 @@ export async function refresh() {
 
 export function render() {
   if (!els) return;
-  els.injectorToggle.checked = injector.on;
+  els.injectorToggle.checked = activeHere();
   els.mirrorToggle.checked = mirror.on;
+  summarize();
 }

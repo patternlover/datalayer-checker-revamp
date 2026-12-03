@@ -231,7 +231,7 @@ async function main() {
     check("impostazioni: sezione del ponte presente", settingsUi.viewVisible && settingsUi.hasToggle, JSON.stringify(settingsUi));
     check("impostazioni: il toggle scrive in storage", settingsUi.after === true, String(settingsUi.after));
     check("impostazioni: scope di default solo-checkout", settingsUi.scope === "solo-checkout", settingsUi.scope);
-    // Apertura: tre modalità, nessun "torna al popup".
+    // Apertura: quattro modalità, nessun "torna al popup".
     const modes = JSON.parse(
       await evaluate(
         ui.client,
@@ -247,7 +247,8 @@ async function main() {
          })()`
       )
     );
-    check("impostazioni: popup, pannello laterale, nuova tab", modes.radios.includes("popup") && modes.radios.includes("sidepanel") && modes.radios.includes("tab"), JSON.stringify(modes.radios));
+    // Quattro modalità; il pannello laterale c'è perché questo Chrome lo supporta (su Arc la UI lo nasconde).
+    check("impostazioni: popup, pannello laterale, nuova finestra, nuova tab", ["popup", "sidepanel", "window", "tab"].every((m) => modes.radios.includes(m)), JSON.stringify(modes.radios));
     check("impostazioni: niente più «torna al popup»", modes.reset === false);
     check("impostazioni: la modalità scelta si salva", modes.stored === "tab", String(modes.stored));
     await evaluate(ui.client, `chrome.storage.local.set({ dlcUiMode: "popup" })`);
