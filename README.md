@@ -1,11 +1,11 @@
 # DataLayer Checker Revamp
 
 Estensione Chrome (MV3) per leggere il `dataLayer` di una pagina e iniettare un container GTM su
-un dominio. Uso interno del team: non è sullo store e non si distribuisce fuori.
+un dominio.
 
 ## Installazione
 
-Serve Chrome 116+ e accesso alla repo privata (fatti aggiungere come collaboratore).
+Serve Chrome 116+.
 
 ```bash
 git clone https://github.com/patternlover/datalayer-checker-revamp.git
